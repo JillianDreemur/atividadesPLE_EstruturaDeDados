@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gerenciador de Tarefas · Deque</title>
+<style>
+  :root {
+    --fundo: #0E1424;
+    --faixa: #131C31;
+    --cartao: #172036;
+    --cartao-2: #1C2742;
+    --linha: #2C3650;
+    --texto: #E6E9EF;
+    --suave: #9AA4B5;
+    --titulo: #8FB8FF;
+    --teal: #2BB3B5;
+    --teal-escuro: #0F2E33;
+    --laranja: #F0923A;
+    --laranja-escuro: #33240F;
+    --vermelho: #E05A4E;
+    --vermelho-escuro: #361A1C;
+    --verde: #3AA872;
+    --verde-escuro: #11301F;
+    --mono: Consolas, "Cascadia Mono", "Courier New", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--fundo);
+    color: var(--texto);
+    font: 15px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+  }
+
+  header {
+    background: var(--faixa);
+    border-bottom: 3px solid var(--teal);
+    padding: 18px 28px;
+    display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+  }
+  header .marca { flex: 1; min-width: 240px; }
+  header .kicker { color: #9FB3D1; font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+  header h1 { margin: 2px 0 0; font-size: 24px; font-weight: 700; }
+  .pilula {
+    background: var(--cartao-2); border: 1px solid var(--linha);
+    border-radius: 999px; padding: 6px 14px; font-weight: 600; white-space: nowrap;
+  }
+  .pilula b { color: var(--teal); font-size: 17px; }
+
+  main {
+    display: grid; grid-template-columns: 340px 1fr; gap: 20px;
+    padding: 22px 28px 28px; max-width: 1400px; margin: 0 auto;
+  }
+  @media (max-width: 920px) { main { grid-template-columns: 1fr; padding: 16px; } header { padding: 16px; } }
+
+  .painel {
+    background: var(--cartao); border: 1px solid var(--linha); border-radius: 12px;
+    padding: 18px; min-width: 0;
+  }
+  .painel + .painel { margin-top: 20px; }
+  .painel h2 { margin: 0 0 14px; font-size: 15px; color: var(--titulo); font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .painel h2 .dica { margin-left: auto; color: var(--suave); font-weight: 400; font-size: 12px; }
+
+  label { display: block; font-size: 12.5px; color: var(--suave); margin-bottom: 5px; font-weight: 600; }
+  input {
+    width: 100%; background: var(--fundo); color: var(--texto);
+    border: 1px solid var(--linha); border-radius: 8px; padding: 10px 12px;
+    font: inherit; outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  input:focus { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(43,179,181,.18); }
+  .campo + .campo { margin-top: 12px; }
+
+  .botoes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+  button {
+    font: inherit; font-weight: 600; border-radius: 8px; padding: 10px 12px; cursor: pointer;
+    border: 1px solid transparent; transition: filter .15s, transform .05s, background .15s;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: .55; cursor: default; }
+  .b-teal { background: var(--teal); color: #06201F; }
+  .b-teal:hover { filter: brightness(1.1); }
+  .b-contorno-teal { background: transparent; color: var(--teal); border-color: var(--teal); }
+  .b-contorno-teal:hover { background: var(--teal-escuro); }
+  .b-vermelho { background: transparent; color: var(--vermelho); border-color: var(--vermelho); }
+  .b-vermelho:hover { background: var(--vermelho-escuro); }
+  .b-sair { background: transparent; color: var(--suave); border-color: var(--linha); padding: 7px 14px; }
+  .b-sair:hover { color: var(--texto); border-color: var(--suave); }
+
+  .historico { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow: auto; }
+  .historico li {
+    border-left: 3px solid var(--linha); background: var(--cartao-2);
+    padding: 8px 10px; border-radius: 0 6px 6px 0; font-size: 13px; margin-bottom: 8px;
+    animation: entra .25s ease-out;
+  }
+  .historico li time { display: block; color: var(--suave); font-size: 11px; font-family: var(--mono); }
+  .historico li.inserido { border-color: var(--teal); }
+  .historico li.removido { border-color: var(--laranja); }
+  .historico li.aviso { border-color: var(--laranja); background: var(--laranja-escuro); }
+  .historico li.erro { border-color: var(--vermelho); background: var(--vermelho-escuro); }
+  .historico .vazio-hist { color: var(--suave); font-size: 13px; border: none; background: none; padding: 0; }
+
+  .ponteiros { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+  .ponteiros span {
+    font-family: var(--mono); font-size: 13px; background: var(--fundo);
+    border: 1px solid var(--linha); border-radius: 6px; padding: 5px 10px;
+  }
+  .ponteiros .nulo { color: var(--vermelho); font-weight: 700; }
+  .ponteiros .val { color: var(--titulo); font-weight: 700; }
+
+  .trilho {
+    overflow-x: auto; padding: 34px 6px 18px; border-radius: 10px;
+    background: repeating-linear-gradient(90deg, transparent 0 39px, rgba(255,255,255,.02) 39px 40px), var(--fundo);
+    border: 1px solid var(--linha);
+  }
+  .cadeia { display: flex; align-items: center; width: max-content; margin: 0 auto; padding: 0 8px; }
+  .nulo-txt { font-family: var(--mono); font-weight: 700; color: var(--vermelho); font-size: 13px; padding: 0 4px; }
+  .elo { display: block; flex: none; }
+
+  .no-caixa { position: relative; flex: none; }
+  .no {
+    display: grid; grid-template-columns: 24px minmax(110px, 150px) 24px;
+    border: 1.5px solid var(--titulo); border-radius: 8px; overflow: hidden;
+    background: var(--cartao-2); height: 66px;
+  }
+  .no .ptr {
+    background: #243556; display: flex; align-items: center; justify-content: center;
+    writing-mode: vertical-rl; transform: rotate(180deg);
+    font-size: 9.5px; color: var(--suave); letter-spacing: .04em;
+  }
+  .no .ptr.prox { border-right: 1.5px solid var(--titulo); }
+  .no .ptr.ant { border-left: 1.5px solid var(--titulo); }
+  .no .corpo { padding: 8px 10px; text-align: center; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+  .no .cod { font-family: var(--mono); font-weight: 700; color: var(--titulo); font-size: 14px; }
+  .no .nome { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .marcador {
+    position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+    font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--teal);
+    white-space: nowrap; display: flex; flex-direction: column; align-items: center; line-height: 1.1;
+  }
+  .marcador::after { content: "▼"; font-size: 9px; margin-top: 2px; }
+  .marcador.fim { color: var(--laranja); }
+  .marcador.ambos { color: var(--titulo); }
+
+  .no-caixa.novo .no { animation: brilho 1.2s ease-out; }
+  .no-caixa.novo { animation: entra .35s ease-out; }
+  .no-caixa.saindo { animation: sai .25s ease-in forwards; }
+  @keyframes entra { from { opacity: 0; transform: translateY(-8px) scale(.96); } to { opacity: 1; transform: none; } }
+  @keyframes sai { to { opacity: 0; transform: translateY(10px) scale(.9); } }
+  @keyframes brilho { 0% { box-shadow: 0 0 0 4px rgba(43,179,181,.55); } 100% { box-shadow: 0 0 0 0 rgba(43,179,181,0); } }
+
+  .vazio-estrutura { text-align: center; padding: 10px 10px 4px; color: var(--suave); }
+  .vazio-estrutura .grande { font-size: 17px; color: var(--texto); font-weight: 600; margin-bottom: 4px; }
+  .vazio-estrutura code { font-family: var(--mono); color: var(--vermelho); }
+
+  .legenda { display: flex; gap: 22px; flex-wrap: wrap; margin-top: 12px; font-size: 12.5px; color: var(--suave); }
+  .legenda i { display: inline-block; width: 22px; height: 2px; vertical-align: middle; margin-right: 6px; }
+
+  .abas { display: inline-flex; background: var(--fundo); border: 1px solid var(--linha); border-radius: 9px; padding: 3px; margin-bottom: 14px; }
+  .abas button { background: transparent; color: var(--suave); padding: 7px 14px; border-radius: 6px; font-size: 13.5px; }
+  .abas button.ativa { background: var(--cartao-2); color: var(--texto); box-shadow: inset 0 0 0 1px var(--linha); }
+  .abas button.ativa[data-sentido="inicioFim"] { color: var(--teal); }
+  .abas button.ativa[data-sentido="fimInicio"] { color: var(--laranja); }
+
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--linha); }
+  th { font-size: 12px; color: var(--suave); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+  td.pos { width: 60px; color: var(--suave); font-family: var(--mono); }
+  td.cod { width: 110px; font-family: var(--mono); color: var(--titulo); font-weight: 700; }
+  tbody tr:nth-child(even) { background: rgba(255,255,255,.02); }
+  .tabela-vazia { color: var(--suave); padding: 14px 12px; }
+
+  .sobreposicao {
+    position: fixed; inset: 0; background: rgba(8,12,22,.88); display: none;
+    align-items: center; justify-content: center; padding: 20px; z-index: 10;
+  }
+  .sobreposicao.visivel { display: flex; }
+  .sobreposicao .caixa { background: var(--cartao); border: 1px solid var(--linha); border-radius: 14px; padding: 28px 32px; text-align: center; max-width: 420px; }
+  .sobreposicao h3 { margin: 0 0 8px; font-size: 20px; }
+  .sobreposicao p { margin: 0; color: var(--suave); }
+
+  input.invalido { border-color: var(--vermelho); box-shadow: 0 0 0 3px rgba(224,90,78,.18); }
+  .erro-campo { display: none; color: var(--vermelho); font-size: 12.5px; margin-top: 5px; font-weight: 600; }
+  .erro-campo.visivel { display: block; }
+
+  .popup-fundo {
+    position: fixed; inset: 0; background: rgba(8,12,22,.72); display: none;
+    align-items: center; justify-content: center; padding: 20px; z-index: 20;
+  }
+  .popup-fundo.visivel { display: flex; animation: aparece .15s ease-out; }
+  .popup {
+    --cor: var(--vermelho); --cor-fundo: var(--vermelho-escuro);
+    width: min(440px, 100%); background: var(--cartao); border: 1px solid var(--linha);
+    border-top: 4px solid var(--cor); border-radius: 14px; padding: 22px 24px 20px;
+    box-shadow: 0 24px 60px rgba(0,0,0,.5); animation: sobe .2s ease-out;
+  }
+  .popup.aviso { --cor: var(--laranja); --cor-fundo: var(--laranja-escuro); }
+  .popup .topo { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+  .popup .icone {
+    flex: none; width: 38px; height: 38px; border-radius: 50%; background: var(--cor-fundo);
+    color: var(--cor); display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 20px; border: 1.5px solid var(--cor);
+  }
+  .popup h3 { margin: 0; font-size: 18px; }
+  .popup .tipo-txt { font-size: 11.5px; color: var(--cor); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+  .popup p { margin: 0 0 18px; color: var(--texto); }
+  .popup .acoes { display: flex; justify-content: flex-end; }
+  .popup .acoes button { background: var(--cor); color: #1a0d0b; min-width: 110px; }
+  .popup .acoes button:hover { filter: brightness(1.1); }
+  .popup .acoes button:focus-visible { outline: 3px solid rgba(255,255,255,.35); outline-offset: 2px; }
+  @keyframes aparece { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes sobe { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="marca">
+    <div class="kicker">Questão 2 · Fila dupla (Deque) · lista duplamente encadeada</div>
+    <h1>Gerenciador de Tarefas da Equipe</h1>
+  </div>
+  <div class="pilula"><b id="contador">0</b> <span id="contador-txt">tarefas</span></div>
+  <button class="b-sair" id="btn-encerrar" title="Encerra o programa C++">Encerrar programa</button>
+</header>
+
+<main>
+  <aside>
+    <section class="painel">
+      <h2>Nova tarefa <span class="dica">Enter = inserir no fim</span></h2>
+      <form id="form-tarefa" autocomplete="off">
+        <div class="campo">
+          <label for="codigo">Código de identificação</label>
+          <input id="codigo" name="codigo" inputmode="numeric" placeholder="ex.: 101">
+          <div class="erro-campo" id="erro-codigo"></div>
+        </div>
+        <div class="campo">
+          <label for="nome">Nome da tarefa</label>
+          <input id="nome" name="nome" maxlength="80" placeholder="ex.: Revisar relatório">
+          <div class="erro-campo" id="erro-nome"></div>
+        </div>
+        <div class="botoes">
+          <button type="button" class="b-contorno-teal" data-inserir="inicio">⇤ No início</button>
+          <button type="submit" class="b-teal" data-inserir="fim">No fim ⇥</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="painel">
+      <h2>Remover tarefa</h2>
+      <div class="botoes" style="margin-top:0">
+        <button class="b-vermelho" data-remover="inicio">✕ Do início</button>
+        <button class="b-vermelho" data-remover="fim">Do fim ✕</button>
+      </div>
+    </section>
+
+    <section class="painel">
+      <h2>Histórico</h2>
+      <ul class="historico" id="historico">
+        <li class="vazio-hist">Nenhuma operação ainda.</li>
+      </ul>
+    </section>
+  </aside>
+
+  <div style="min-width:0">
+    <section class="painel">
+      <h2>Estrutura na memória</h2>
+      <div class="ponteiros" id="ponteiros"></div>
+      <div class="trilho"><div id="estrutura"></div></div>
+      <div class="legenda">
+        <span><i style="background:var(--teal)"></i>ponteiro <b>proximo</b></span>
+        <span><i style="background:var(--laranja)"></i>ponteiro <b>anterior</b></span>
+        <span><span style="color:var(--vermelho);font-family:var(--mono);font-weight:700">NULL</span> nas pontas: a lista não é circular</span>
+      </div>
+    </section>
+
+    <section class="painel">
+      <h2>Exibir tarefas</h2>
+      <div class="abas" role="tablist">
+        <button class="ativa" data-sentido="inicioFim">Início → Fim</button>
+        <button data-sentido="fimInicio">Fim → Início</button>
+      </div>
+      <table>
+        <thead><tr><th>#</th><th>Código</th><th>Nome</th></tr></thead>
+        <tbody id="tabela"></tbody>
+      </table>
+    </section>
+  </div>
+</main>
+
+<div class="sobreposicao" id="sobreposicao">
+  <div class="caixa">
+    <h3 id="sob-titulo">Programa encerrado</h3>
+    <p id="sob-texto">A memória foi liberada. Pode fechar esta aba.</p>
+  </div>
+</div>
+
+<div class="popup-fundo" id="popup-fundo">
+  <div class="popup" id="popup" role="alertdialog" aria-modal="true" aria-labelledby="popup-titulo" aria-describedby="popup-texto">
+    <div class="topo">
+      <div class="icone" id="popup-icone">!</div>
+      <div>
+        <div class="tipo-txt" id="popup-tipo">Erro</div>
+        <h3 id="popup-titulo"></h3>
+      </div>
+    </div>
+    <p id="popup-texto"></p>
+    <div class="acoes"><button type="button" id="popup-ok">Entendi</button></div>
+  </div>
+</div>
+
+<script>
+  const $ = (s) => document.querySelector(s);
+  let campoDoPopup = null;
+
+  function abrirPopup(resposta) {
+    const aviso = resposta.tipo === "aviso";
+    $("#popup").className = "popup" + (aviso ? " aviso" : "");
+    $("#popup-tipo").textContent = aviso ? "Atenção" : "Erro";
+    $("#popup-icone").textContent = aviso ? "!" : "✕";
+    $("#popup-titulo").textContent = resposta.titulo || (aviso ? "Atenção" : "Não permitido");
+    $("#popup-texto").textContent = resposta.mensagem;
+    campoDoPopup = resposta.campo || null;
+    $("#popup-fundo").classList.add("visivel");
+    $("#popup-ok").focus();
+  }
+
+  function fecharPopup() {
+    if (!$("#popup-fundo").classList.contains("visivel")) return;
+    $("#popup-fundo").classList.remove("visivel");
+    if (campoDoPopup) {
+      const campo = $("#" + campoDoPopup);
+      campo.focus();
+      campo.select();
+    }
+  }
+
+  function marcarCampo(id, texto) {
+    $("#" + id).classList.add("invalido");
+    const msg = $("#erro-" + id);
+    msg.textContent = texto;
+    msg.classList.add("visivel");
+  }
+
+  function limparCampo(id) {
+    $("#" + id).classList.remove("invalido");
+    $("#erro-" + id).classList.remove("visivel");
+  }
+
+  $("#popup-ok").addEventListener("click", fecharPopup);
+  $("#popup-fundo").addEventListener("click", (e) => { if (e.target === e.currentTarget) fecharPopup(); });
+  document.addEventListener("keydown", (e) => {
+    if ($("#popup-fundo").classList.contains("visivel") && (e.key === "Escape" || e.key === "Enter")) {
+      e.preventDefault();
+      fecharPopup();
+    }
+  });
+  ["codigo", "nome"].forEach((id) => $("#" + id).addEventListener("input", () => limparCampo(id)));
+  let estado = { tamanho: 0, inicioFim: [], fimInicio: [] };
+  let sentido = "inicioFim";
+  let ultimoInserido = null;
+  let ocupado = false;
+
+  async function chamar(rota, dados) {
+    const opcoes = dados
+      ? { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(dados) }
+      : {};
+    try {
+      const r = await fetch(rota, opcoes);
+      return await r.json();
+    } catch (e) {
+      mostrarSobreposicao("Sem conexão com o programa", "O deque_interface.exe não está rodando. Abra-o de novo para continuar.");
+      return null;
+    }
+  }
+
+  function mostrarSobreposicao(titulo, texto) {
+    $("#sob-titulo").textContent = titulo;
+    $("#sob-texto").textContent = texto;
+    $("#sobreposicao").classList.add("visivel");
+  }
+
+  function el(tag, classe, texto) {
+    const e = document.createElement(tag);
+    if (classe) e.className = classe;
+    if (texto !== undefined) e.textContent = texto;
+    return e;
+  }
+
+  const SVG = "http://www.w3.org/2000/svg";
+  function seta(largura, ligacoes) {
+    const svg = document.createElementNS(SVG, "svg");
+    svg.setAttribute("width", largura);
+    svg.setAttribute("height", 66);
+    svg.classList.add("elo");
+    for (const l of ligacoes) {
+      const y = l.y, cor = l.cor;
+      const x1 = l.dir === "direita" ? 2 : largura - 2;
+      const x2 = l.dir === "direita" ? largura - 2 : 2;
+      const linha = document.createElementNS(SVG, "line");
+      linha.setAttribute("x1", x1);
+      linha.setAttribute("y1", y);
+      linha.setAttribute("x2", l.dir === "direita" ? x2 - 6 : x2 + 6);
+      linha.setAttribute("y2", y);
+      linha.setAttribute("stroke", cor);
+      linha.setAttribute("stroke-width", 2);
+      const ponta = document.createElementNS(SVG, "path");
+      const d = l.dir === "direita"
+        ? `M${x2},${y} L${x2 - 8},${y - 4.5} L${x2 - 8},${y + 4.5} Z`
+        : `M${x2},${y} L${x2 + 8},${y - 4.5} L${x2 + 8},${y + 4.5} Z`;
+      ponta.setAttribute("d", d);
+      ponta.setAttribute("fill", cor);
+      svg.append(linha, ponta);
+    }
+    return svg;
+  }
+
+  const TEAL = "#2BB3B5", LARANJA = "#F0923A";
+
+  function desenharEstrutura() {
+    const alvo = $("#estrutura");
+    alvo.replaceChildren();
+    const lista = estado.inicioFim;
+
+    if (lista.length === 0) {
+      const v = el("div", "vazio-estrutura");
+      v.append(el("div", "grande", "O deque está vazio"));
+      const p = el("div");
+      p.innerHTML = "<code>inicio = NULL</code> &nbsp;e&nbsp; <code>fim = NULL</code>";
+      v.append(p);
+      alvo.append(v);
+      return;
+    }
+
+    const cadeia = el("div", "cadeia");
+    cadeia.append(el("span", "nulo-txt", "NULL"));
+    cadeia.append(seta(34, [{ y: 45, cor: LARANJA, dir: "esquerda" }]));
+
+    lista.forEach((t, i) => {
+      const caixa = el("div", "no-caixa");
+      caixa.dataset.codigo = t.codigo;
+      if (t.codigo === ultimoInserido) caixa.classList.add("novo");
+
+      const primeiro = i === 0, ultimo = i === lista.length - 1;
+      if (primeiro || ultimo) {
+        const m = el("div", "marcador " + (primeiro && ultimo ? "ambos" : primeiro ? "inicio" : "fim"),
+          primeiro && ultimo ? "inicio · fim" : primeiro ? "inicio" : "fim");
+        caixa.append(m);
+      }
+
+      const no = el("div", "no");
+      no.append(el("div", "ptr ant", "anterior"));
+      const corpo = el("div", "corpo");
+      corpo.append(el("div", "cod", "#" + t.codigo));
+      const nome = el("div", "nome", t.nome);
+      nome.title = t.nome;
+      corpo.append(nome);
+      no.append(corpo);
+      no.append(el("div", "ptr prox", "proximo"));
+      caixa.append(no);
+      cadeia.append(caixa);
+
+      if (!ultimo) {
+        cadeia.append(seta(52, [
+          { y: 21, cor: TEAL, dir: "direita" },
+          { y: 45, cor: LARANJA, dir: "esquerda" }
+        ]));
+      }
+    });
+
+    cadeia.append(seta(34, [{ y: 21, cor: TEAL, dir: "direita" }]));
+    cadeia.append(el("span", "nulo-txt", "NULL"));
+    alvo.append(cadeia);
+
+    const novo = alvo.querySelector(".no-caixa.novo");
+    if (novo) novo.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "nearest" });
+  }
+
+  function desenharPonteiros() {
+    const p = $("#ponteiros");
+    p.replaceChildren();
+    const lista = estado.inicioFim;
+    const item = (rotulo, valor, nulo) => {
+      const s = el("span");
+      s.append(rotulo + " = ");
+      s.append(el("span", nulo ? "nulo" : "val", valor));
+      return s;
+    };
+    p.append(item("inicio", lista.length ? "#" + lista[0].codigo : "NULL", !lista.length));
+    p.append(item("fim", lista.length ? "#" + lista[lista.length - 1].codigo : "NULL", !lista.length));
+    p.append(item("tamanho", String(estado.tamanho), false));
+  }
+
+  function desenharTabela() {
+    const corpo = $("#tabela");
+    corpo.replaceChildren();
+    const lista = estado[sentido];
+    if (lista.length === 0) {
+      const tr = el("tr");
+      const td = el("td", "tabela-vazia", "O deque está vazio. Nenhuma tarefa para exibir.");
+      td.colSpan = 3;
+      tr.append(td);
+      corpo.append(tr);
+      return;
+    }
+    lista.forEach((t, i) => {
+      const tr = el("tr");
+      tr.append(el("td", "pos", String(i + 1)), el("td", "cod", "#" + t.codigo), el("td", "", t.nome));
+      corpo.append(tr);
+    });
+  }
+
+  function desenharTudo() {
+    $("#contador").textContent = estado.tamanho;
+    $("#contador-txt").textContent = estado.tamanho === 1 ? "tarefa" : "tarefas";
+    desenharPonteiros();
+    desenharEstrutura();
+    desenharTabela();
+  }
+
+  function registrar(tipo, mensagem) {
+    const h = $("#historico");
+    const vazio = h.querySelector(".vazio-hist");
+    if (vazio) vazio.remove();
+    const li = el("li", tipo);
+    li.append(el("time", "", new Date().toLocaleTimeString("pt-BR")));
+    li.append(document.createTextNode(mensagem));
+    h.prepend(li);
+    while (h.children.length > 40) h.lastElementChild.remove();
+  }
+
+  async function inserir(lado) {
+    if (ocupado) return;
+    ocupado = true;
+    const codigo = $("#codigo").value, nome = $("#nome").value;
+    const r = await chamar("/api/inserir", { lado, codigo, nome });
+    ocupado = false;
+    if (!r) return;
+    registrar(r.tipo, r.mensagem);
+    if (r.ok) {
+      ultimoInserido = parseInt(codigo.trim(), 10);
+      estado = r.estado;
+      desenharTudo();
+      $("#codigo").value = "";
+      $("#nome").value = "";
+      $("#codigo").focus();
+    } else {
+      limparCampo("codigo");
+      limparCampo("nome");
+      if (r.campo) marcarCampo(r.campo, r.titulo);
+      abrirPopup(r);
+    }
+  }
+
+  async function remover(lado) {
+    if (ocupado) return;
+    ocupado = true;
+    const r = await chamar("/api/remover", { lado });
+    if (!r) { ocupado = false; return; }
+    registrar(r.tipo, r.mensagem);
+    if (!r.ok) abrirPopup(r);
+    if (r.ok) {
+      const caixas = document.querySelectorAll("#estrutura .no-caixa");
+      const alvo = lado === "inicio" ? caixas[0] : caixas[caixas.length - 1];
+      if (alvo) {
+        alvo.classList.add("saindo");
+        await new Promise((ok) => setTimeout(ok, 230));
+      }
+      ultimoInserido = null;
+      estado = r.estado;
+      desenharTudo();
+    }
+    ocupado = false;
+  }
+
+  $("#form-tarefa").addEventListener("submit", (e) => { e.preventDefault(); inserir("fim"); });
+  document.querySelector('[data-inserir="inicio"]').addEventListener("click", () => inserir("inicio"));
+  document.querySelectorAll("[data-remover]").forEach((b) => b.addEventListener("click", () => remover(b.dataset.remover)));
+  document.querySelectorAll(".abas button").forEach((b) => b.addEventListener("click", () => {
+    document.querySelectorAll(".abas button").forEach((x) => x.classList.toggle("ativa", x === b));
+    sentido = b.dataset.sentido;
+    desenharTabela();
+  }));
+  $("#btn-encerrar").addEventListener("click", async () => {
+    if (!confirm("Encerrar o programa? As tarefas cadastradas serão apagadas.")) return;
+    const r = await chamar("/api/encerrar", {});
+    if (r) mostrarSobreposicao("Programa encerrado", "A memória foi liberada. Pode fechar esta aba.");
+  });
+
+  (async () => {
+    const r = await chamar("/api/estado");
+    if (r) { estado = r.estado; desenharTudo(); }
+    $("#codigo").focus();
+  })();
+</script>
+</body>
+</html>
