@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Árvore de Produtos</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f46e5'/%3E%3Cg stroke='white' stroke-width='2'%3E%3Cline x1='16' y1='10' x2='9' y2='21'/%3E%3Cline x1='16' y1='10' x2='23' y2='21'/%3E%3C/g%3E%3Cg fill='white'%3E%3Ccircle cx='16' cy='10' r='4'/%3E%3Ccircle cx='9' cy='22' r='3.5'/%3E%3Ccircle cx='23' cy='22' r='3.5'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="marca">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 32 32"><g stroke="currentColor" stroke-width="2"><line x1="16" y1="10" x2="9" y2="21"/><line x1="16" y1="10" x2="23" y2="21"/></g><g fill="currentColor"><circle cx="16" cy="10" r="4"/><circle cx="9" cy="22" r="3.5"/><circle cx="23" cy="22" r="3.5"/></g></svg>
+      </div>
+      <div>
+        <h1>Árvore de Produtos</h1>
+        <p>Árvore Binária de Busca (BST) em C++ · Questão 1</p>
+      </div>
+    </div>
+    <div class="topo-direita">
+      <label class="velocidade" title="Velocidade das animações">
+        <span>Animação</span>
+        <select id="velocidade">
+          <option value="1.8">Lenta</option>
+          <option value="1" selected>Normal</option>
+          <option value="0.45">Rápida</option>
+        </select>
+      </label>
+      <span id="conexao" class="conexao">Conectando…</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- ================= PAINEL DE CONTROLE ================= -->
+    <aside class="coluna">
+      <section class="card">
+        <h2><span class="icone azul">＋</span>Inserir produto</h2>
+        <form id="form-inserir" class="campos" autocomplete="off">
+          <label>Código
+            <input id="ins-codigo" type="text" inputmode="numeric" placeholder="ex.: 42" maxlength="6">
+          </label>
+          <label>Nome do produto <small>(opcional)</small>
+            <input id="ins-nome" type="text" placeholder="ex.: Cabo HDMI" maxlength="40">
+          </label>
+          <button class="btn primario" type="submit">Inserir na árvore</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2><span class="icone verde">⌕</span>Buscar ou remover</h2>
+        <form id="form-acao" class="campos" autocomplete="off">
+          <label>Código
+            <input id="acao-codigo" type="text" inputmode="numeric" placeholder="clique em um nó ou digite" maxlength="6">
+          </label>
+          <div class="linha-botoes">
+            <button class="btn sucesso" type="submit" data-acao="buscar">Buscar</button>
+            <button class="btn perigo" type="button" id="btn-remover">Remover</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2><span class="icone violeta">▶</span>Roteiro da apresentação</h2>
+        <div class="roteiro">
+          <button class="passo" data-demo="exemplo"><b>1</b><span>Carregar árvore de exemplo</span></button>
+          <button class="passo" data-demo="folha"><b>2</b><span>Remover nó <em>folha</em></span></button>
+          <button class="passo" data-demo="umfilho"><b>3</b><span>Remover nó com <em>um filho</em></span></button>
+          <button class="passo" data-demo="doisfilhos"><b>4</b><span>Remover nó com <em>dois filhos</em></span></button>
+          <button class="passo" data-demo="inexistente"><b>5</b><span>Buscar código <em>inexistente</em></span></button>
+          <button class="passo" data-demo="vazia"><b>6</b><span>Tratar <em>árvore vazia</em></span></button>
+          <button class="passo destaque" data-demo="inorder"><b>↦</b><span>Animar percurso <em>Inorder</em></span></button>
+        </div>
+      </section>
+    </aside>
+
+    <!-- ================= ÁRVORE ================= -->
+    <section class="centro">
+      <div class="card palco">
+        <div class="palco-topo">
+          <div class="estatisticas">
+            <div><span id="st-tamanho">0</span><small>produtos</small></div>
+            <div><span id="st-altura">0</span><small>altura</small></div>
+            <div><span id="st-menor">–</span><small>menor código</small></div>
+            <div><span id="st-maior">–</span><small>maior código</small></div>
+          </div>
+          <button class="btn fantasma" id="btn-limpar" title="Remove todos os produtos">Limpar árvore</button>
+        </div>
+
+        <div class="tela">
+          <div id="faixa" class="faixa" hidden></div>
+          <svg id="arvore-svg" role="img" aria-label="Desenho da árvore binária de busca">
+            <g id="camada-arestas"></g>
+            <g id="camada-extras"></g>
+            <g id="camada-nos"></g>
+          </svg>
+          <div id="vazia" class="vazia" hidden>
+            <div class="vazia-icone">∅</div>
+            <strong>Árvore vazia</strong>
+            <span>A raiz é <code>nullptr</code>. Insira um produto ou carregue o exemplo.</span>
+          </div>
+        </div>
+
+        <div class="legenda">
+          <span><i class="l-visitado"></i>Visitado</span>
+          <span><i class="l-encontrado"></i>Encontrado</span>
+          <span><i class="l-novo"></i>Inserido</span>
+          <span><i class="l-removido"></i>Removido / erro</span>
+          <span><i class="l-sucessor"></i>Sucessor / filho que sobe</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="titulo-linha">
+          <h2><span class="icone">⇢</span>Percurso Inorder <small>esquerda → raiz → direita = ordem crescente</small></h2>
+        </div>
+        <div id="inorder" class="inorder"></div>
+      </div>
+    </section>
+
+    <!-- ================= HISTÓRICO ================= -->
+    <aside class="coluna">
+      <section class="card historico-card">
+        <div class="titulo-linha">
+          <h2><span class="icone">☰</span>Histórico</h2>
+          <button class="link" id="btn-limpar-log">limpar</button>
+        </div>
+        <ol id="historico" class="historico"></ol>
+      </section>
+    </aside>
+  </main>
+
+  <div id="avisos" class="avisos" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
